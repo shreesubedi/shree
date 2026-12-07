@@ -112,11 +112,54 @@ button.on{background:var(--gum);color:#fff}
 <div class="nav">
   <button class="alt" id="prev" onclick="go(i-1)" aria-label="Previous page">Back</button>
   <span class="dots" id="dots" aria-hidden="true"></span>
+  <button class="alt" id="musicToggle" type="button" onclick="toggleMusic()" aria-label="Play background music">♫ Play music</button>
   <button id="next" onclick="go(i+1)" aria-label="Next page">Next</button>
 </div>
 </main>
+<audio id="backgroundMusic" src="sound.mp3" autoplay loop preload="auto" playsinline></audio>
 <script>
 var i=0,P=document.querySelectorAll('.page'),$=function(x){return document.getElementById(x)};
+var music=$('backgroundMusic'), musicButton=$('musicToggle');
+var musicWasMutedByVisitor=false;
+function updateMusicButton(){
+  var playing=!music.paused && !music.muted;
+  musicButton.textContent=playing?'♫ Mute music':'♫ Play music';
+  musicButton.setAttribute('aria-label',playing?'Mute background music':'Play background music');
+}
+function startMusic(){
+  if(musicWasMutedByVisitor)return;
+  music.muted=false;
+  var attempt=music.play();
+  if(attempt && typeof attempt.then==='function'){
+    attempt.then(updateMusicButton).catch(function(){
+      // Audible autoplay was blocked. The first visitor interaction below retries it.
+      updateMusicButton();
+    });
+  } else { updateMusicButton(); }
+}
+function toggleMusic(){
+  if(!music.paused && !music.muted){
+    musicWasMutedByVisitor=true;
+    music.pause();
+  } else {
+    musicWasMutedByVisitor=false;
+    startMusic();
+  }
+  updateMusicButton();
+}
+// Attempt audible autoplay immediately when the page opens.
+startMusic();
+// If the browser blocks autoplay, start music on the visitor's first interaction
+// with the story, so they do not need to find and press a separate Play button.
+function unlockMusic(){
+  if(music.paused && !musicWasMutedByVisitor) startMusic();
+  document.removeEventListener('pointerdown',unlockMusic,true);
+  document.removeEventListener('keydown',unlockMusic,true);
+}
+document.addEventListener('pointerdown',unlockMusic,true);
+document.addEventListener('keydown',unlockMusic,true);
+music.addEventListener('play',updateMusicButton);
+music.addEventListener('pause',updateMusicButton);
 function go(n){if(n<0||n>=P.length)return;P[i].classList.remove('on');i=n;P[i].classList.add('on');P[i].scrollTop=0;
  $('prev').style.visibility=i?'visible':'hidden';$('next').style.visibility=i<P.length-1?'visible':'hidden';
  var d='';for(var k=0;k<P.length;k++)d+=(k===i?'● ':'○ ');$('dots').textContent=d;}
